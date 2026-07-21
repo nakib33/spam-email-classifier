@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpamGuard · Email Classifier</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-a" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-b" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="28" height="28" fill="none">
+          <rect x="2" y="6" width="28" height="20" rx="4" stroke="currentColor" stroke-width="2"/>
+          <path d="M3 9l13 9 13-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M22 4l2.5 2.5L28 3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">SpamGuard</div>
+        <div class="brand-sub">Email / SMS Classifier</div>
+      </div>
+    </div>
+    <nav class="top-meta">
+      {% if meta.model_name %}
+      <span class="chip chip-ok" title="Model in memory">
+        <span class="dot"></span>
+        {{ meta.model_name }}
+      </span>
+      <span class="chip">Acc {{ '%.1f'|format((meta.test_accuracy or 0) * 100) }}%</span>
+      <span class="chip">F1 {{ '%.2f'|format(meta.test_f1 or 0) }}</span>
+      <span class="chip">AUC {{ '%.2f'|format(meta.test_auc or 0) }}</span>
+      {% else %}
+      <span class="chip chip-warn">Model offline</span>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="panel compose">
+      <div class="panel-head">
+        <h1>Check a message</h1>
+        <p>Paste an email or SMS. The model returns spam probability with the same preprocessing used in training.</p>
+      </div>
+
+      <label class="field-label" for="message">Message text</label>
+      <textarea
+        id="message"
+        class="message-box"
+        rows="8"
+        maxlength="5000"
+        placeholder="e.g. Congratulations! You have won a FREE iPhone. Click here to claim your prize."
+        spellcheck="true"
+      ></textarea>
+
+      <div class="compose-bar">
+        <div class="char-meta">
+          <span id="charCount">0</span> / 5000 chars
+          · <span id="wordCount">0</span> words
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-ghost" id="btnClear">Clear</button>
+          <button type="button" class="btn btn-primary" id="btnPredict">
+            <span class="btn-label">Classify</span>
+            <span class="btn-spinner" hidden></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="examples">
+        <div class="examples-title">Try a sample</div>
+        <div class="example-groups">
+          <div>
+            <span class="tag tag-spam">Spam</span>
+            <div class="example-list" id="spamExamples"></div>
+          </div>
+          <div>
+            <span class="tag tag-ham">Ham</span>
+            <div class="example-list" id="hamExamples"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel result" id="resultPanel" aria-live="polite">
+      <div class="panel-head">
+        <h2>Result</h2>
+        <p>Prediction, confidence, and cleaned tokens.</p>
+      </div>
+
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon" aria-hidden="true">✉</div>
+        <p>No classification yet.<br/>Enter a message and press <strong>Classify</strong>.</p>
+      </div>
+
+      <div class="result-body" id="resultBody" hidden>
+        <div class="verdict" id="verdict">
+          <div class="verdict-badge" id="verdictBadge">—</div>
+          <div class="verdict-copy">
+            <div class="verdict-label" id="verdictLabel">—</div>
+            <div class="verdict-sub" id="verdictSub">—</div>
+          </div>
+        </div>
+
+        <div class="meters">
+          <div class="meter">
+            <div class="meter-top">
+              <span>Spam probability</span>
+              <strong id="spamPct">0%</strong>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill meter-spam" id="spamBar" style="width:0%"></div>
+            </div>
+          </div>
+          <div class="meter">
+            <div class="meter-top">
+              <span>Ham probability</span>
+              <strong id="hamPct">0%</strong>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill meter-ham" id="hamBar" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat">
+            <div class="stat-k">Confidence</div>
+            <div class="stat-v" id="statConf">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-k">Model</div>
+            <div class="stat-v" id="statModel">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-k">Characters</div>
+            <div class="stat-v" id="statChars">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-k">Words</div>
+            <div class="stat-v" id="statWords">—</div>
+          </div>
+        </div>
+
+        <div class="cleaned-block">
+          <div class="cleaned-title">After preprocessing</div>
+          <code id="cleanedText" class="cleaned-text">—</code>
+        </div>
+      </div>
+
+      <div class="error-box" id="errorBox" hidden></div>
+    </section>
+
+    <section class="panel about">
+      <div class="panel-head">
+        <h2>How it works</h2>
+      </div>
+      <ol class="pipeline">
+        <li><strong>Clean</strong> — lowercase, drop URLs / digits / punctuation, remove stopwords, lemmatize</li>
+        <li><strong>Vectorize</strong> — TF-IDF, top 3,000 terms (unigrams)</li>
+        <li><strong>Classify</strong> — Logistic Regression → P(spam)</li>
+        <li><strong>Decide</strong> — label SPAM if P ≥ 0.5, else HAM</li>
+      </ol>
+      <div class="about-note">
+        Trained on the SMS Spam Collection dataset (~5.5k labeled messages).
+        API docs live at <a href="/docs">/docs</a>.
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>SpamGuard · TF-IDF + Logistic Regression</span>
+    <span>Built with FastAPI</span>
+  </footer>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
