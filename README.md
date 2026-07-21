@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # SpamGuard — Spam Email Classification
 
 Binary **spam / ham** classifier built from the Spam Email Classification project notebook.
@@ -117,3 +118,6 @@ After a full notebook run you should see roughly:
 | AUC       | 0.98   |
 
 (Exact numbers can vary slightly by environment / library version.)
+=======
+# spam-email-classifier
+>>>>>>> 8ecab268b9c8334e457090b459d6516df9f8a809
